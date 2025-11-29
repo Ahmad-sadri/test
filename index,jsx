@@ -1,0 +1,287 @@
+// TelegramMiniExchangeUI.jsx — Multilingual (FA/EN) Version
+// Auto-detects language from Telegram or device
+
+import React, { useState, useEffect } from 'react'
+import { Hand, Wallet } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
+
+const translations = {
+  en: {
+    telegram_miniapp: 'Telegram Mini‑App / Beta',
+    collected_tokens: 'Collected tokens',
+    topup: 'Top up',
+    total_balance: 'Total balance',
+    tap_to_add: 'Tap to add',
+    withdraw: 'Withdraw',
+    markets: 'Markets',
+    updated: 'Updated',
+    market_price: 'Market price',
+    quick_commands: 'Quick commands',
+    tap_limit_reached: '🚫 Limit reached: maximum 30 taps per hour',
+    added: 'Added',
+    reward_token: 'Reward token'
+  },
+  fa: {
+    telegram_miniapp: 'مینی‌اپ تلگرام / نسخه آزمایشی',
+    collected_tokens: 'توکن‌های جمع‌شده',
+    topup: 'افزایش',
+    total_balance: 'موجودی کلی',
+    tap_to_add: 'تپ برای افزایش',
+    withdraw: 'برداشت',
+    markets: 'بازارها',
+    updated: 'قیمت‌ها به‌روز',
+    market_price: 'قیمت بازار',
+    quick_commands: 'دستورات سریع',
+    tap_limit_reached: '🚫 محدودیت: حداکثر 30 تپ در هر ساعت',
+    added: 'افزوده شد',
+    reward_token: 'توکن پاداش'
+  }
+}
+
+export default function TelegramMiniExchangeUI() {
+  // --- Language Detection ---
+  const detectLanguage = () => {
+    try {
+      const lang = (navigator.language || navigator.userLanguage || 'en').toLowerCase()
+      return lang.startsWith('fa') ? 'fa' : 'en'
+    } catch (e) { return 'en' }
+  }
+
+  const [lang, setLang] = useState(detectLanguage())
+  const t = (key) => (translations[lang] && translations[lang][key]) || key
+
+  // --- Core state ---
+  const [balance, setBalance] = useState(12.34)
+  const [coins] = useState([
+    {symbol: 'BTC', price: 73412.2, change: 1.8},
+    {symbol: 'ETH', price: 4632.1, change: -0.7},
+    {symbol: 'USDT', price: 1.00, change: 0.0},
+  ])
+
+  const [showTopup, setShowTopup] = useState(false)
+  const [tapping, setTapping] = useState(false)
+  const [collectedTokens, setCollectedTokens] = useState(0)
+  const [toast, setToast] = useState(null)
+
+  // Tap Limit
+  const TAP_LIMIT = 30
+  const WINDOW_MS = 60 * 60 * 1000
+  const [tapCount, setTapCount] = useState(0)
+  const [windowStart, setWindowStart] = useState(Date.now())
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (Date.now() - windowStart >= WINDOW_MS) {
+        setTapCount(0)
+        setWindowStart(Date.now())
+      }
+    }, 60000)
+    return () => clearInterval(interval)
+  }, [windowStart])
+
+  useEffect(()=>{
+    if(toast) {
+      const t2 = setTimeout(()=>setToast(null), 3000)
+      return ()=>clearTimeout(t2)
+    }
+  },[toast])
+
+  function handleTapAdd(amount = 0.1){
+    // reset window if passed
+    if (Date.now() - windowStart >= WINDOW_MS) {
+      setTapCount(0)
+      setWindowStart(Date.now())
+    }
+
+    if (tapCount >= TAP_LIMIT) {
+      setToast(t('tap_limit_reached'))
+      return
+    }
+
+    setTapCount(prev => prev + 1)
+    setTapping(true)
+
+    setTimeout(()=>{
+      setBalance(prev => +(prev + amount).toFixed(6))
+      setCollectedTokens(prev => prev + Math.round(amount*10))
+      setTapping(false)
+      setToast(`${t('added')} ${amount} USDT — ${t('reward_token')}: ${Math.round(amount*10)}`)
+    }, 700)
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-[#071026] text-slate-100 p-4 flex items-center justify-center">
+      <div className="w-full max-w-xl">
+
+        <div className="bg-gradient-to-br from-white/5 to-white/3 rounded-2xl shadow-2xl overflow-hidden border border-white/6">
+
+          {/* Header */}
+          <div className="p-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-tr from-indigo-500 to-pink-500 flex items-center justify-center text-sm font-bold">EX</div>
+              <div>
+                <div className="text-sm opacity-80">Mini Exchange</div>
+                <div className="text-xs opacity-60">{t('telegram_miniapp')}</div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <div className="text-xs opacity-70">{t('collected_tokens')}</div>
+                <div className="text-sm font-semibold">{collectedTokens} TK</div>
+              </div>
+              <button onClick={()=>setShowTopup(s=>!s)} className="px-3 py-2 rounded-md bg-white/6 hover:bg-white/8 text-sm">{t('topup')}</button>
+            </div>
+          </div>
+
+          {/* Balance */}
+          <div className="p-4 border-t border-b border-white/5">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-xs opacity-70">{t('total_balance')}</div>
+                <div className="text-2xl font-bold">{balance} <span className="text-sm opacity-70">USDT</span></div>
+              </div>
+
+              <div className="flex gap-3 items-center">
+                <div className="flex flex-col items-center w-full">
+  <button
+    onClick={()=>handleTapAdd(0.1)}
+    className="w-32 h-32 flex items-center justify-center rounded-full bg-gradient-to-tr from-amber-400 to-yellow-300 text-white text-3xl shadow-xl active:scale-95 transition-all"
+  >
+    <Hand className="w-14 h-14" />
+  </button>
+</div>
+
+                <button className="px-3 py-2 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-sm"><Wallet className="w-5 h-5" /></button>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-4 grid grid-cols-1 gap-4">
+            <SwapPanel balance={balance} coins={coins} onSwap={(delta)=>setBalance(b => +(b - delta).toFixed(6))} t={t} />
+
+            {/* Market */}
+            <div className="bg-white/3 rounded-xl p-3">
+              <div className="flex items-center justify-between mb-2">
+                <div className="text-sm font-semibold">{t('markets')}</div>
+                <div className="text-xs opacity-60">{t('updated')}</div>
+              </div>
+              <div className="space-y-2">
+                {coins.map(c=> (
+                  <div key={c.symbol} className="flex items-center justify-between p-2 rounded-md hover:bg-white/4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-md bg-white/6 flex items-center justify-center font-semibold">{c.symbol}</div>
+                      <div>
+                        <div className="text-sm font-medium">{c.symbol}/USDT</div>
+                        <div className="text-xs opacity-60">{t('market_price')}</div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-sm">{c.price.toLocaleString()}</div>
+                      <div className={`text-xs ${c.change>=0? 'text-emerald-300' : 'text-rose-400'}`}>{c.change}%</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-3 bg-white/2 flex gap-3 items-center justify-between">
+            <div className="text-xs opacity-70">{t('quick_commands')}</div>
+            <div className="flex gap-2">
+              <button className="px-3 py-2 rounded-md bg-white/6 text-sm">/balance</button>
+              <button className="px-3 py-2 rounded-md bg-white/6 text-sm">/topup</button>
+              <button className="px-3 py-2 rounded-md bg-white/6 text-sm">/swap</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Toast */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div initial={{y:40, opacity:0}} animate={{y:0, opacity:1}} exit={{y:40, opacity:0}} className="fixed left-1/2 -translate-x-1/2 bottom-8 bg-slate-800/90 px-4 py-2 rounded-lg border border-white/6">
+            {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+// --- Components ---
+function TapAddButton({tapping, onTap, onLongTap, label, lang}){
+  const [holding, setHolding] = useState(false)
+  useEffect(()=>{
+    let t
+    if(holding){ t = setTimeout(()=>{ onLongTap?.(); setHolding(false) }, 900) }
+    return ()=>clearTimeout(t)
+  },[holding, onLongTap])
+
+  return (
+    <div className="flex flex-col items-center">
+      <button
+        onMouseDown={()=>setHolding(true)}
+        onMouseUp={()=>{ if(holding){ setHolding(false); onTap?.() } }}
+        onMouseLeave={()=>setHolding(false)}
+        onTouchStart={()=>setHolding(true)}
+        onTouchEnd={()=>{ if(holding){ setHolding(false); onTap?.() } }}
+        className={`px-4 py-2 rounded-full shadow-md border border-white/6 transition-all ${tapping? 'scale-95 opacity-80' : 'hover:scale-105' } bg-gradient-to-tr from-amber-400/20 to-amber-300/10 text-amber-200 font-semibold`}
+      >
+        {tapping ? <span className="opacity-70">...</span> : <Hand className="w-6 h-6" />}
+      </button>
+      
+    </div>
+  )
+}
+
+function SwapPanel({balance, coins, onSwap, t}){
+  const [from, setFrom] = useState(coins[2].symbol)
+  const [to, setTo] = useState(coins[0].symbol)
+  const [amount, setAmount] = useState('')
+  const [showSuccess, setShowSuccess] = useState(false)
+
+  function doSwap(){
+    const num = parseFloat(amount) || 0
+    if(num <= 0 || num > balance) return
+    onSwap(num)
+    setAmount('')
+    setShowSuccess(true)
+    setTimeout(()=>setShowSuccess(false), 2000)
+  }
+
+  return (
+    <div className="bg-gradient-to-tr from-white/4 to-white/6 p-3 rounded-xl">
+      <div className="flex items-center justify-between mb-3">
+        <div className="text-sm font-semibold">{t('tap_to_add')}</div>
+        <div className="text-xs opacity-60">{t('total_balance')}</div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <select value={from} onChange={e=>setFrom(e.target.value)} className="p-2 rounded-md bg-white/5">
+          {coins.map(c=>(<option key={c.symbol} value={c.symbol}>{c.symbol}</option>))}
+        </select>
+        <select value={to} onChange={e=>setTo(e.target.value)} className="p-2 rounded-md bg-white/5">
+          {coins.map(c=>(<option key={c.symbol} value={c.symbol}>{c.symbol}</option>))}
+        </select>
+      </div>
+
+      <div className="mt-3 flex gap-2">
+        <input value={amount} onChange={e=>setAmount(e.target.value)} placeholder={"Amount (USDT)"} className="flex-1 p-2 rounded-md bg-white/4" />
+        <button onClick={()=>setAmount(String(Math.min(+(balance.toFixed(6)), 0.5)))} className="px-3 py-2 rounded-md bg-white/6">{t('half') || 'Half'}</button>
+      </div>
+
+      <div className="mt-3 flex items-center gap-2">
+        <button onClick={doSwap} className="flex-1 py-2 rounded-md bg-indigo-600 hover:brightness-110">{t('swap') || 'Swap'}</button>
+        <button onClick={()=>{ setAmount(String(balance)) }} className="px-3 py-2 rounded-md bg-white/6">{t('all') || 'All'}</button>
+      </div>
+
+      <AnimatePresence>
+        {showSuccess && (
+          <motion.div initial={{opacity:0, y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:8}} className="mt-3 text-sm text-emerald-200">{t('swap_success') || (lang === 'fa' ? 'تبدیل با موفقیت انجام شد.' : 'Swap completed')}</motion.div>
+        )}
+      </AnimatePresence>
+
+    </div>
+  )
+}
